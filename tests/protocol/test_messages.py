@@ -78,3 +78,7 @@ def test_parse_info_standby():
 def test_parse_info_bad_length():
     with pytest.raises(ValueError):
         parse_info("1048")
+
+
+def test_classify_pass():
+    assert classify("P") == Reply(True, "")

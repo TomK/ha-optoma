@@ -49,6 +49,7 @@ class OptomaClient:
         prompt_timeout: float = 5.0,
         max_backoff: float = 30.0,
         outage_grace: float = 30.0,
+        healthy_session: float = 5.0,
     ) -> None:
         self._connector = connector
         self._projector_id = projector_id
@@ -59,6 +60,7 @@ class OptomaClient:
         self._prompt_timeout = prompt_timeout
         self._max_backoff = max_backoff
         self._outage_grace = outage_grace
+        self._healthy_session = healthy_session
 
         self._task: asyncio.Task[None] | None = None
         self._writer: asyncio.StreamWriter | None = None
@@ -132,6 +134,10 @@ class OptomaClient:
             except (ConnectionError, OSError) as err:
                 self._close(f"send failed: {err!r}")
                 raise OptomaConnectionError(f"send failed: {err!r}") from err
+            except asyncio.CancelledError:
+                # The reply may still arrive; a fresh session keeps it from answering the next command.
+                self._close("request cancelled")
+                raise
             finally:
                 self._pending = None
                 self._last_request_end = loop.time()
@@ -140,6 +146,7 @@ class OptomaClient:
         return reply.data
 
     async def _run(self) -> None:
+        loop = asyncio.get_running_loop()
         delay = 0.0
         while True:
             try:
@@ -151,14 +158,16 @@ class OptomaClient:
                     splitter = LineSplitter()
                     leftover = await self._await_prompt(reader)
                     self._writer = writer
+                    session_start = loop.time()
                     self._set_connected()
                     self._dispatch(splitter.feed(leftover))
                     while chunk := await reader.read(1024):
                         self._dispatch(splitter.feed(chunk))
                     self._close("projector closed the session")
-                    delay = 0.0  # a session that worked gets an immediate retry
+                    if loop.time() - session_start >= self._healthy_session:
+                        delay = 0.0  # a session that lasted gets an immediate retry
                 except (TimeoutError, OSError, asyncio.IncompleteReadError) as err:
-                    if self._writer is writer:
+                    if self._writer is writer and loop.time() - session_start >= self._healthy_session:
                         delay = 0.0
                     self._close(f"session failed: {err!r}")
                 finally:

@@ -9,7 +9,14 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_PROJECTOR_ID, DOMAIN, OUTAGE_GRACE, POLL_INTERVAL
+from .const import (
+    COMMAND_TIMEOUT,
+    CONF_PROJECTOR_ID,
+    DOMAIN,
+    OUTAGE_GRACE,
+    POLL_INTERVAL,
+    STALE_AFTER,
+)
 from .protocol import (
     FIRMWARE_QUERY,
     INFO_QUERY,
@@ -99,12 +106,16 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
             on_notification=self._handle_notification,
             on_connection=self._handle_connection,
             outage_grace=OUTAGE_GRACE,
+            command_timeout=COMMAND_TIMEOUT,
         )
         self._notified: tuple[PowerState, float] | None = None
+        self._last_success = 0.0
 
     async def _async_update_data(self) -> OptomaState:
         try:
             power_bit = (await self.client.query(POWER_QUERY)).strip()
+            if power_bit not in ("0", "1"):
+                return self._missed_poll(f"unexpected power reply {power_bit!r}")
             if power_bit == "1":
                 source, lamp_hours = await self._source_and_lamp()
             else:
@@ -112,13 +123,19 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
                 source = None
                 lamp_hours = self.data.lamp_hours if self.data else None
         except OptomaConnectionError as err:
-            if self.client.available and self.data is not None:
-                _LOGGER.debug("Poll missed while the projector reconnects: %s", err)
-                return self.data
-            raise UpdateFailed(f"Projector not responding: {err}") from err
+            return self._missed_poll(f"projector not responding: {err}")
         except OptomaCommandFailed as err:
             raise UpdateFailed(f"Projector rejected the power query: {err}") from err
+        self._last_success = time.monotonic()
         return OptomaState(power=self._merge_power(power_bit), source=source, lamp_hours=lamp_hours)
+
+    def _missed_poll(self, reason: str) -> OptomaState:
+        """Keep the last state through a brief hiccup; fail once it's stale or the link is down."""
+        fresh = time.monotonic() - self._last_success < STALE_AFTER
+        if self.client.available and self.data is not None and fresh:
+            _LOGGER.debug("Poll missed, keeping last state: %s", reason)
+            return self.data
+        raise UpdateFailed(reason)
 
     async def _source_and_lamp(self) -> tuple[int | None, int | None]:
         """Read source and lamp hours, from the combined query when the model has it."""

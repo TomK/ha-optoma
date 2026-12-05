@@ -23,3 +23,9 @@ def test_notification_and_reply_in_one_chunk():
 
 def test_prompt_only():
     assert LineSplitter().feed(b"Optoma_PJ> ") == []
+
+
+def test_prompt_split_across_reads():
+    s = LineSplitter()
+    assert s.feed(b"Optoma_") == []
+    assert s.feed(b"PJ> OK1\r\n") == ["OK1"]

@@ -42,6 +42,8 @@ class FakeOptoma:
         self.single_session = single_session
         self.silent_codes: set[str] = set()
         self.truncate_codes: set[str] = set()
+        self.delay_codes: dict[str, float] = {}
+        self.close_after_prompt = False
         self.received: list[tuple[float, bytes]] = []
         self.connections = 0
         self.port = 0
@@ -84,6 +86,8 @@ class FakeOptoma:
         try:
             writer.write(PROMPT)
             await writer.drain()
+            if self.close_after_prompt:
+                return
             while True:
                 raw = await reader.readuntil(b"\r")
                 await self._answer(raw, writer)
@@ -101,6 +105,8 @@ class FakeOptoma:
         if code in self.silent_codes:
             return
         reply = self.replies.get(code, "F")
+        if code in self.delay_codes:
+            await asyncio.sleep(self.delay_codes[code])
         if code in self.truncate_codes:
             writer.write(reply.encode()[: max(1, len(reply) // 2)])
             await writer.drain()

@@ -21,6 +21,8 @@ def short_timeouts(monkeypatch):
     monkeypatch.setattr("custom_components.optoma.CONNECT_TIMEOUT", 1.0)
     monkeypatch.setattr("custom_components.optoma.config_flow.PROBE_TIMEOUT", 1.0)
     monkeypatch.setattr("custom_components.optoma.coordinator.OUTAGE_GRACE", 0.5)
+    monkeypatch.setattr("custom_components.optoma.coordinator.COMMAND_TIMEOUT", 0.5)
+    monkeypatch.setattr("custom_components.optoma.coordinator.STALE_AFTER", 60.0)
 
 
 @pytest.fixture

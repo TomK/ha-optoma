@@ -20,6 +20,7 @@ class LineSplitter:
 
     def feed(self, data: bytes) -> list[str]:
         """Add received bytes and return the lines they complete."""
-        self._buffer += data.replace(b"\x00", b"").replace(PROMPT, b"\n")
+        # Strip the prompt from the whole buffer: it can arrive split across reads.
+        self._buffer = (self._buffer + data.replace(b"\x00", b"")).replace(PROMPT, b"\n")
         *complete, self._buffer = _LINE_END.split(self._buffer)
         return [line.decode("ascii", "replace").strip() for line in complete if line.strip()]

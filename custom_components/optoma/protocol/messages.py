@@ -32,7 +32,7 @@ class PowerState(StrEnum):
 
 @dataclass(frozen=True)
 class Reply:
-    """Reply to a command: `ok` with its data, or a failure (`F`)."""
+    """Reply to a command: `ok` with its data (`OK…`, or `P` for pass), or a failure (`F`)."""
 
     ok: bool
     data: str
@@ -80,6 +80,8 @@ def classify(line: str) -> Reply | Notification | None:
     """Decode one line from the projector; None for lines that carry nothing usable."""
     if line[:2].upper() == "OK":
         return Reply(True, line[2:])
+    if line == "P":  # set commands answer P (pass) on many models
+        return Reply(True, "")
     if line == "F":
         return Reply(False, "")
     if line in _NOTIFICATIONS:

@@ -1,5 +1,7 @@
 """Tests for entry setup, the coordinator and power-state merging."""
 
+import asyncio
+
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.optoma.protocol import PowerState
@@ -111,3 +113,30 @@ async def test_brief_drop_keeps_last_data(hass, fake, setup):
     await coordinator.async_refresh()
     assert coordinator.last_update_success
     assert coordinator.data.power is PowerState.ON
+
+
+async def test_unexpected_power_reply_is_not_standby(hass, fake, setup):
+    coordinator = setup.runtime_data
+    fake.replies["124"] = "OK"
+    await coordinator.async_refresh()
+    assert coordinator.data.power is PowerState.ON
+
+
+async def test_unexpected_power_reply_at_setup_retries(hass, fake, entry):
+    fake.replies["124"] = "OK7"
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_stale_data_expires(hass, fake, setup, monkeypatch):
+    monkeypatch.setattr("custom_components.optoma.coordinator.STALE_AFTER", 0.2)
+    coordinator = setup.runtime_data
+    fake.replies["124"] = "OK"
+    await asyncio.sleep(0.3)
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+
+
+async def test_ha_client_uses_command_timeout(hass, setup):
+    assert setup.runtime_data.client._command_timeout == 0.5

@@ -231,3 +231,38 @@ async def test_command_waits_for_reconnect(fake):
         assert fake.commands[-1] == b"~0000 1\r"
     finally:
         await c.stop()
+
+
+async def test_cancelled_command_does_not_leak_reply(fake, client):
+    fake.delay_codes = {"00": 0.4}
+    command = asyncio.create_task(client.command("00", "1"))
+    await asyncio.sleep(0.1)
+    command.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await command
+    fake.delay_codes = {}
+    await client.wait_connected(2)
+    assert await client.query("124") == "1"
+
+
+async def test_slow_reply_within_timeout(fake):
+    fake.delay_codes = {"124": 0.6}
+    c = make_client(fake.port, command_timeout=1.0)
+    await c.start()
+    try:
+        await c.wait_connected(2)
+        assert await c.query("124") == "1"
+        assert fake.connections == 1
+    finally:
+        await c.stop()
+
+
+async def test_no_tight_loop_when_sessions_drop_at_once(fake):
+    fake.close_after_prompt = True
+    c = make_client(fake.port, max_backoff=30.0)
+    await c.start()
+    try:
+        await asyncio.sleep(1.5)
+        assert fake.connections <= 3
+    finally:
+        await c.stop()
