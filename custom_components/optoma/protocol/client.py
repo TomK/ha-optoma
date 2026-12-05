@@ -79,7 +79,7 @@ class OptomaClient:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
-        self._close("client stopped")
+        self._close("client stopped", announce=False)
 
     async def wait_connected(self, timeout: float) -> None:
         """Wait until a session is open."""
@@ -182,8 +182,11 @@ class OptomaClient:
         if self._on_connection:
             self._on_connection(True)
 
-    def _close(self, reason: str) -> None:
-        """Drop the session (if any) and fail the pending request."""
+    def _close(self, reason: str, *, announce: bool = True) -> None:
+        """Drop the session (if any) and fail the pending request.
+
+        `announce` logs the outage and calls `on_connection`; a deliberate stop does neither.
+        """
         if self._writer is not None:
             self._writer.close()
             self._writer = None
@@ -191,9 +194,10 @@ class OptomaClient:
             self._pending.set_exception(OptomaConnectionError(reason))
         if self.connected:
             self._connected.clear()
-            self._log_outage(reason)
-            if self._on_connection:
-                self._on_connection(False)
+            if announce:
+                self._log_outage(reason)
+                if self._on_connection:
+                    self._on_connection(False)
 
     def _log_outage(self, reason: str) -> None:
         if self._outage_logged:

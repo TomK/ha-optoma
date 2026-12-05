@@ -173,3 +173,10 @@ async def test_pending_query_fails_on_stop(fake, client):
     await client.stop()
     with pytest.raises(OptomaConnectionError):
         await query
+
+
+async def test_stop_is_quiet(client, connection_events, caplog):
+    caplog.set_level(logging.DEBUG, logger=LOGGER)
+    await client.stop()
+    assert connection_events == [True]
+    assert not [r for r in caplog.records if r.name == LOGGER and r.levelno >= logging.WARNING]

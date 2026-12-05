@@ -1,0 +1,154 @@
+"""Coordinator combining projector notifications with a slow poll."""
+
+from dataclasses import dataclass, replace
+import logging
+import time
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import CONF_PROJECTOR_ID, DOMAIN, POLL_INTERVAL
+from .protocol import (
+    FIRMWARE_QUERY,
+    INFO_QUERY,
+    INPUT_QUERY,
+    LAMP_QUERY,
+    MODEL_QUERY,
+    POWER_QUERY,
+    SERIAL_QUERY,
+    ModelProfile,
+    Notification,
+    OptomaClient,
+    OptomaCommandFailed,
+    OptomaConnectionError,
+    PowerState,
+    parse_info,
+    profile_for,
+    tcp_connector,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+# How long an announced power state outranks the polled on/off bit, as long as they agree.
+NOTIFICATION_TRUST_SECONDS = 120
+
+_POLLED_BIT = {
+    PowerState.STANDBY: "0",
+    PowerState.COOLING: "0",
+    PowerState.WARMING: "1",
+    PowerState.ON: "1",
+}
+
+
+@dataclass(frozen=True)
+class Identity:
+    """What the projector says it is."""
+
+    model_code: str
+    profile: ModelProfile
+    firmware: str | None
+    serial: str | None
+
+
+@dataclass(frozen=True)
+class OptomaState:
+    """Latest known projector state."""
+
+    power: PowerState | None
+    source: int | None
+    lamp_hours: int | None
+
+
+async def _optional_query(client: OptomaClient, code: str) -> str | None:
+    """Query that some models reject; None when rejected."""
+    try:
+        return (await client.query(code)).strip()
+    except OptomaCommandFailed:
+        return None
+
+
+async def async_identify(client: OptomaClient) -> Identity:
+    """Ask a connected projector for its model, firmware and serial number."""
+    model_code = await _optional_query(client, MODEL_QUERY) or ""
+    return Identity(
+        model_code=model_code,
+        profile=profile_for(model_code),
+        firmware=await _optional_query(client, FIRMWARE_QUERY),
+        serial=await _optional_query(client, SERIAL_QUERY),
+    )
+
+
+type OptomaConfigEntry = ConfigEntry[OptomaCoordinator]
+
+
+class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
+    """Owns the projector client and merges its notifications with polled state."""
+
+    config_entry: OptomaConfigEntry
+    identity: Identity
+
+    def __init__(self, hass: HomeAssistant, entry: OptomaConfigEntry) -> None:
+        super().__init__(
+            hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=POLL_INTERVAL
+        )
+        self.client = OptomaClient(
+            tcp_connector(entry.data[CONF_HOST], entry.data[CONF_PORT]),
+            entry.data[CONF_PROJECTOR_ID],
+            on_notification=self._handle_notification,
+            on_connection=self._handle_connection,
+        )
+        self._notified: tuple[PowerState, float] | None = None
+
+    async def _async_update_data(self) -> OptomaState:
+        try:
+            power_bit = (await self.client.query(POWER_QUERY)).strip()
+            source, lamp_hours = await self._source_and_lamp()
+        except OptomaConnectionError as err:
+            raise UpdateFailed(f"Projector not responding: {err}") from err
+        except OptomaCommandFailed as err:
+            raise UpdateFailed(f"Projector rejected the power query: {err}") from err
+        return OptomaState(power=self._merge_power(power_bit), source=source, lamp_hours=lamp_hours)
+
+    async def _source_and_lamp(self) -> tuple[int | None, int | None]:
+        """Read source and lamp hours, from the combined query when the model has it."""
+        info = await _optional_query(self.client, INFO_QUERY)
+        if info is not None:
+            try:
+                record = parse_info(info)
+            except ValueError:
+                _LOGGER.debug("Unexpected information reply %r", info)
+            else:
+                return record.source, record.lamp_hours
+        source = await _optional_query(self.client, INPUT_QUERY)
+        lamp = await _optional_query(self.client, LAMP_QUERY)
+        return (
+            int(source) if source and source.isdigit() else None,
+            int(lamp) if lamp and lamp.isdigit() else None,
+        )
+
+    def _merge_power(self, power_bit: str) -> PowerState:
+        polled = PowerState.ON if power_bit == "1" else PowerState.STANDBY
+        if self._notified is None:
+            return polled
+        announced, at = self._notified
+        fresh = time.monotonic() - at < NOTIFICATION_TRUST_SECONDS
+        if fresh and _POLLED_BIT[announced] == power_bit:
+            return announced
+        return polled
+
+    @callback
+    def _handle_notification(self, notification: Notification) -> None:
+        self._notified = (notification.power, time.monotonic())
+        if self.data is not None:
+            self.async_set_updated_data(replace(self.data, power=notification.power))
+
+    @callback
+    def _handle_connection(self, connected: bool) -> None:
+        if not connected:
+            self.async_set_update_error(OptomaConnectionError("projector disconnected"))
+        elif self.data is not None:
+            self.config_entry.async_create_background_task(
+                self.hass, self.async_request_refresh(), "optoma-reconnect-refresh"
+            )

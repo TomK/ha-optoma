@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the projector",
+        "description": "Turn on Telnet under Network > Control on the projector, and set Standby Power Mode to Active so it stays reachable in standby.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "projector_id": "Projector ID"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the projector.",
+          "port": "Telnet port, normally 23.",
+          "projector_id": "Set under Setup > Projector ID on the projector; 0 by default."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The projector didn't answer. Check the address, that Telnet is on, and that nothing else holds its Telnet session."
+    },
+    "abort": {
+      "already_configured": "This projector is already set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power_status": {
+        "name": "Power status",
+        "state": {
+          "standby": "Standby",
+          "warming": "Warming up",
+          "on": "On",
+          "cooling": "Cooling down"
+        }
+      },
+      "lamp_hours": {
+        "name": "Lamp hours"
+      }
+    }
+  }
+}
