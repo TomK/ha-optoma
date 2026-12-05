@@ -56,3 +56,9 @@ Tests run in a Linux container (Home Assistant's `grpcio` has no macOS wheel for
 
 The protocol code in `custom_components/optoma/protocol/` has no Home Assistant imports and takes
 any asyncio stream, so it can drive a serial connection as well as Telnet.
+
+## Trademark
+
+Optoma and the Optoma logo are trademarks of Optoma Corporation. This project is not affiliated
+with or endorsed by Optoma; the logo in `custom_components/optoma/brand/` identifies the devices it
+works with.
