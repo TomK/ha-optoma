@@ -26,9 +26,26 @@ command set) over the projector's Telnet port. Local only, no cloud.
 
 ## Install
 
-Add this repository to HACS as a custom repository (category: Integration), install
+### Quick install
+
+1. Open the repository in Home Assistant and install **Optoma Projector**:
+
+   [![Open in the Home Assistant Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TomK&repository=ha-optoma&category=integration)
+
+   Still on HACS? Use this instead:
+
+   [![Open in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TomK&repository=ha-optoma&category=integration)
+
+2. Restart Home Assistant.
+3. Add the projector with its IP address, port 23 and projector ID:
+
+   [![Add the Optoma integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=optoma)
+
+### Manual install
+
+Add `https://github.com/TomK/ha-optoma` as a custom repository (category: Integration), install
 **Optoma Projector**, restart Home Assistant, then add the integration from
-**Settings > Devices & services** with the projector's IP address, port 23 and projector ID.
+**Settings > Devices & services**.
 
 ## One session at a time
 
