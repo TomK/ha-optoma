@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run the test suite in a Linux Python 3.14 container (Home Assistant's grpcio has no macOS 3.14 wheel).
+# The virtualenv lives in the docker volume ha-optoma-venv; the first run builds it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec docker run --rm -v "$PWD":/src -v ha-optoma-venv:/venv -w /src python:3.14-slim sh -c '
+  [ -x /venv/bin/pytest ] || { python -m venv /venv && /venv/bin/pip install -q -r requirements_test.txt; }
+  exec /venv/bin/pytest -p no:cacheprovider "$@"' -- "$@"
