@@ -266,3 +266,23 @@ async def test_no_tight_loop_when_sessions_drop_at_once(fake):
         assert fake.connections <= 3
     finally:
         await c.stop()
+
+
+async def test_raising_callback_does_not_stop_client(fake):
+    def explode(_message):
+        raise RuntimeError("listener bug")
+
+    c = OptomaClient(
+        tcp_connector("127.0.0.1", fake.port, timeout=0.5),
+        on_notification=explode,
+        command_timeout=0.5,
+        outage_grace=0.0,
+    )
+    await c.start()
+    try:
+        await c.wait_connected(2)
+        await fake.push("INFO1")
+        await asyncio.sleep(0.1)
+        assert await c.query("124") == "1"
+    finally:
+        await c.stop()

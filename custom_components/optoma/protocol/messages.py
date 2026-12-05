@@ -126,8 +126,9 @@ def classify(line: str) -> Reply | Notification | Alert | None:
         return Reply(False, "")
     if line in _NOTIFICATIONS:
         return Notification(_NOTIFICATIONS[line])
-    if line.startswith("INFO") and line[4:].isdigit():
-        code = int(line[4:])
+    suffix = line[4:]
+    if line.startswith("INFO") and 0 < len(suffix) <= 3 and suffix.isascii() and suffix.isdigit():
+        code = int(suffix)
         return None if code in _NOT_ALERTS else Alert(code)
     return None
 

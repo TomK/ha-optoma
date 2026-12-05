@@ -191,7 +191,11 @@ class OptomaClient:
             message = classify(line)
             if isinstance(message, (Notification, Alert)):
                 if self._on_notification:
-                    self._on_notification(message)
+                    try:
+                        self._on_notification(message)
+                    except Exception:
+                        # A listener bug must not stop the session's read loop.
+                        _LOGGER.exception("Error handling projector announcement %r", line)
             elif isinstance(message, Reply):
                 if self._pending is not None and not self._pending.done():
                     self._pending.set_result(message)

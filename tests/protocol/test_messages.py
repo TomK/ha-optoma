@@ -107,3 +107,7 @@ def test_alert_type_names():
     assert alert_type(22) == "over_temperature"
     assert alert_type(8) == "light_source_hours_running_out"
     assert alert_type(42) == "other"
+
+
+def test_classify_overlong_info_ignored():
+    assert classify("INFO" + "9" * 5000) is None
