@@ -19,6 +19,7 @@ class OptomaEntity(CoordinatorEntity[OptomaCoordinator]):
         identity = coordinator.identity
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device_id)},
+            name=coordinator.config_entry.title,
             manufacturer="Optoma",
             model=identity.profile.name,
             serial_number=identity.serial,
