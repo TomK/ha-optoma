@@ -72,3 +72,10 @@ async def test_flow_generic_model_title(hass, fake):
     fake.replies["151"] = "OK42"
     result = await _submit(hass, fake.port)
     assert result["title"] == "Optoma projector"
+
+
+async def test_flow_in_standby_uses_address(hass, fake):
+    fake.replies["353"] = "F"
+    result = await _submit(hass, fake.port)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == f"127.0.0.1:{fake.port}"

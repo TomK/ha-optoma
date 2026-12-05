@@ -1,5 +1,7 @@
 """Tests for the projector media player."""
 
+import asyncio
+
 import pytest
 
 from homeassistant.components.media_player import MediaPlayerEntityFeature
@@ -83,10 +85,24 @@ async def test_rejected_command_raises(hass, fake, setup):
         )
 
 
-async def test_unavailable_on_drop(hass, fake, setup):
-    fake.drop()
+async def test_unavailable_on_outage(hass, fake, setup):
+    await fake.stop()
     await until(lambda: state(hass).state == "unavailable")
+    await fake.start()
     await until(lambda: state(hass).state == "on", timeout=5)
+
+
+async def test_brief_drop_stays_on(hass, fake, setup):
+    changes = []
+    hass.bus.async_listen(
+        "state_changed", lambda event: changes.append(event.data["new_state"].state)
+    )
+    fake.drop()
+    await until(lambda: fake.connections == 2)
+    await until(lambda: setup.runtime_data.client.connected)
+    await asyncio.sleep(0.6)
+    assert "unavailable" not in changes
+    assert state(hass).state == "on"
 
 
 async def test_turn_off_when_disconnected_raises(hass, fake, setup):

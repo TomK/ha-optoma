@@ -28,5 +28,5 @@ class OptomaEntity(CoordinatorEntity[OptomaCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Available while the session is open and the last update worked."""
-        return super().available and self.coordinator.client.connected
+        """Available while the session is up (or briefly reconnecting) and updates work."""
+        return super().available and self.coordinator.client.available

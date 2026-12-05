@@ -3,6 +3,7 @@
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.optoma.protocol import PowerState
+from tests.fake_optoma import UHD550X_STANDBY_REPLIES
 from tests.protocol.test_client import until
 
 
@@ -57,13 +58,34 @@ async def test_poll_overrides_contradicting_notification(hass, fake, setup):
     assert coordinator.data.power is PowerState.ON
 
 
-async def test_standby_poll(hass, fake, setup):
+async def test_standby_keeps_lamp_hours(hass, fake, setup):
     coordinator = setup.runtime_data
-    fake.replies["124"] = "OK0"
-    fake.replies["150"] = "OK00480500C00800"
+    fake.replies = dict(UHD550X_STANDBY_REPLIES)
     await coordinator.async_refresh()
     assert coordinator.data.power is PowerState.STANDBY
-    assert coordinator.data.source == 0
+    assert coordinator.data.source is None
+    assert coordinator.data.lamp_hours == 4805
+
+
+async def test_setup_in_standby(hass, fake, entry):
+    fake.replies = dict(UHD550X_STANDBY_REPLIES)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    assert coordinator.data.power is PowerState.STANDBY
+    assert coordinator.data.lamp_hours is None
+    assert coordinator.identity.serial is None
+    assert coordinator.identity.profile.name == "UHD550X"
+
+
+async def test_lamp_hours_after_standby_start(hass, fake, entry):
+    fake.replies = dict(UHD550X_STANDBY_REPLIES)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    fake.replies["124"] = "OK1"
+    fake.replies["150"] = "OK10480908C00803"
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data.lamp_hours == 4809
 
 
 async def test_generic_model_without_info_query(hass, fake, entry):
@@ -75,8 +97,17 @@ async def test_generic_model_without_info_query(hass, fake, entry):
     assert data.lamp_hours == 4805
 
 
-async def test_disconnect_marks_update_failed(hass, fake, setup):
+async def test_outage_marks_update_failed(hass, fake, setup):
+    coordinator = setup.runtime_data
+    await fake.stop()
+    await until(lambda: not coordinator.last_update_success)
+    await fake.start()
+    await until(lambda: coordinator.last_update_success, timeout=5)
+
+
+async def test_brief_drop_keeps_last_data(hass, fake, setup):
     coordinator = setup.runtime_data
     fake.drop()
-    await until(lambda: not coordinator.last_update_success)
-    await until(lambda: coordinator.last_update_success, timeout=5)
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.data.power is PowerState.ON

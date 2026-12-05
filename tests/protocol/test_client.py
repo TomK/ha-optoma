@@ -38,6 +38,7 @@ def make_client(port: int, notes=None, events=None, **kwargs) -> OptomaClient:
         "prompt_timeout": 0.5,
         "max_backoff": 0.2,
         "spacing": 0.2,
+        "outage_grace": 0.0,
     } | kwargs
     return OptomaClient(
         tcp_connector("127.0.0.1", port, timeout=0.5),
@@ -180,3 +181,53 @@ async def test_stop_is_quiet(client, connection_events, caplog):
     await client.stop()
     assert connection_events == [True]
     assert not [r for r in caplog.records if r.name == LOGGER and r.levelno >= logging.WARNING]
+
+
+async def test_short_drop_is_not_an_outage(fake, notes, caplog):
+    caplog.set_level(logging.DEBUG, logger=LOGGER)
+    events: list[bool] = []
+    c = make_client(fake.port, notes, events, outage_grace=3.0)
+    await c.start()
+    try:
+        await c.wait_connected(2)
+        fake.drop()
+        await until(lambda: fake.connections == 2)
+        await c.wait_connected(3)
+        await asyncio.sleep(0.1)
+        assert events == [True]
+        assert not [r for r in caplog.records if r.name == LOGGER and r.levelno >= logging.WARNING]
+    finally:
+        await c.stop()
+
+
+async def test_long_outage_announced_after_grace(fake, caplog):
+    caplog.set_level(logging.DEBUG, logger=LOGGER)
+    events: list[bool] = []
+    c = make_client(fake.port, None, events, outage_grace=0.5)
+    await c.start()
+    try:
+        await c.wait_connected(2)
+        await fake.stop()
+        await asyncio.sleep(0.2)
+        assert events == [True]
+        await until(lambda: events == [True, False], timeout=2)
+        warnings = [r for r in caplog.records if r.name == LOGGER and r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+    finally:
+        await c.stop()
+
+
+async def test_command_waits_for_reconnect(fake):
+    c = make_client(fake.port, outage_grace=3.0, command_timeout=3.0)
+    await c.start()
+    try:
+        await c.wait_connected(2)
+        await fake.stop()
+        await until(lambda: not c.connected)
+        command = asyncio.create_task(c.command("00", "1"))
+        await asyncio.sleep(0.3)
+        await fake.start()
+        await command
+        assert fake.commands[-1] == b"~0000 1\r"
+    finally:
+        await c.stop()

@@ -18,6 +18,16 @@ UHD550X_REPLIES = {
 }
 
 
+# Real UHD550X replies in standby: garbage in the lamp field, lamp query 0, no input or serial.
+UHD550X_STANDBY_REPLIES = UHD550X_REPLIES | {
+    "124": "OK0",
+    "150": "OK01>\xc0\xd9700C00800",
+    "108": "OK00000",
+    "121": "F",
+    "353": "F",
+}
+
+
 class FakeOptoma:
     """Telnet server on localhost that answers commands from `replies`.
 
@@ -96,7 +106,7 @@ class FakeOptoma:
             await writer.drain()
             writer.close()
             raise ConnectionError("truncated")
-        writer.write(reply.encode() + b"\r\n" + PROMPT)
+        writer.write(reply.encode("latin-1") + b"\r\n" + PROMPT)
         await writer.drain()
 
     @staticmethod

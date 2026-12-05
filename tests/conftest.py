@@ -20,6 +20,7 @@ def short_timeouts(monkeypatch):
     """Keep connection timeouts short so unreachable-projector tests finish quickly."""
     monkeypatch.setattr("custom_components.optoma.CONNECT_TIMEOUT", 1.0)
     monkeypatch.setattr("custom_components.optoma.config_flow.PROBE_TIMEOUT", 1.0)
+    monkeypatch.setattr("custom_components.optoma.coordinator.OUTAGE_GRACE", 0.5)
 
 
 @pytest.fixture

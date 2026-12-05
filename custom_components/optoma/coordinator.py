@@ -9,7 +9,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_PROJECTOR_ID, DOMAIN, POLL_INTERVAL
+from .const import CONF_PROJECTOR_ID, DOMAIN, OUTAGE_GRACE, POLL_INTERVAL
 from .protocol import (
     FIRMWARE_QUERY,
     INFO_QUERY,
@@ -98,14 +98,23 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
             entry.data[CONF_PROJECTOR_ID],
             on_notification=self._handle_notification,
             on_connection=self._handle_connection,
+            outage_grace=OUTAGE_GRACE,
         )
         self._notified: tuple[PowerState, float] | None = None
 
     async def _async_update_data(self) -> OptomaState:
         try:
             power_bit = (await self.client.query(POWER_QUERY)).strip()
-            source, lamp_hours = await self._source_and_lamp()
+            if power_bit == "1":
+                source, lamp_hours = await self._source_and_lamp()
+            else:
+                # In standby the projector reports no input and a garbled or zero lamp count.
+                source = None
+                lamp_hours = self.data.lamp_hours if self.data else None
         except OptomaConnectionError as err:
+            if self.client.available and self.data is not None:
+                _LOGGER.debug("Poll missed while the projector reconnects: %s", err)
+                return self.data
             raise UpdateFailed(f"Projector not responding: {err}") from err
         except OptomaCommandFailed as err:
             raise UpdateFailed(f"Projector rejected the power query: {err}") from err
