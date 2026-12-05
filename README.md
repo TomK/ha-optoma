@@ -1,3 +1,59 @@
 # Optoma Projector for Home Assistant
 
-Control Optoma projectors over Optoma's RS-232 command set via Telnet.
+Control Optoma projectors from Home Assistant using Optoma's own control protocol (the RS-232
+command set) over the projector's Telnet port. Local only, no cloud.
+
+## What you get
+
+- **Media player** (device class projector): on/off and the current input. Warming up shows as
+  on, cooling down as off. Input selection appears only for models whose input codes have been
+  verified (see below).
+- **Power status** sensor: standby, warming, on, cooling. Over Telnet most projectors only report
+  standby or on; warming and cooling appear when the projector announces them.
+- **Lamp hours** sensor (diagnostic). The value is read while the projector is on and kept in
+  standby, where projectors report it unreliably.
+
+## Projector setup
+
+1. **Network > Control > Telnet: On.**
+2. **Power Mode (Standby): Active.** In Eco standby the projector's network is off: Home
+   Assistant shows it as unavailable and can't turn it on.
+3. Note the **Projector ID** (Setup > Projector ID, 0 by default).
+
+## Install
+
+Add this repository to HACS as a custom repository (category: Integration), install
+**Optoma Projector**, restart Home Assistant, then add the integration from
+**Settings > Devices & services** with the projector's IP address, port 23 and projector ID.
+
+## One session at a time
+
+Optoma projectors serve a single Telnet session. The integration keeps that session open, so
+while it runs nothing else (a manual telnet, another Home Assistant instance) can use the
+projector's Telnet port. Some projectors reset the session every few minutes; the integration
+reconnects at once and only marks the projector unavailable if it can't reconnect within 30
+seconds.
+
+## Supported models
+
+The power and lamp commands are common to Optoma projectors. Input numbers differ by model, so
+each model needs its own table.
+
+| Model | Power | Current input | Lamp hours | Input selection |
+|---|---|---|---|---|
+| UHD550X | verified | HDMI 2/MHL verified | verified | not yet |
+| others | expected to work | shown as "Input n" | expected to work | not yet |
+
+To add a model, open an issue with the model name, the reply to `~00151 1` and, for each input
+you can feed a signal to, the reply to `~00121 1` while that input is showing.
+
+## Development
+
+Tests run in a Linux container (Home Assistant's `grpcio` has no macOS wheel for Python 3.14):
+
+```sh
+./scripts/test
+```
+
+The protocol code in `custom_components/optoma/protocol/` has no Home Assistant imports and takes
+any asyncio stream, so it can drive a serial connection as well as Telnet.
