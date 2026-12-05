@@ -3,7 +3,9 @@
 from .client import OptomaClient, OptomaCommandFailed, OptomaConnectionError, OptomaError
 from .framing import PROMPT, LineSplitter
 from .messages import (
+    ALERT_TYPES,
     AV_MUTE_SET,
+    DISPLAY_MODE_SET,
     FIRMWARE_QUERY,
     INFO_QUERY,
     INPUT_QUERY,
@@ -13,10 +15,12 @@ from .messages import (
     POWER_QUERY,
     POWER_SET,
     SERIAL_QUERY,
+    Alert,
     InfoRecord,
     Notification,
     PowerState,
     Reply,
+    alert_type,
     classify,
     encode,
     parse_info,
@@ -25,6 +29,10 @@ from .models import GENERIC, PROFILES, ModelProfile, profile_for
 from .transport import Connector, tcp_connector
 
 __all__ = [
+    "ALERT_TYPES",
+    "DISPLAY_MODE_SET",
+    "Alert",
+    "alert_type",
     "AV_MUTE_SET",
     "FIRMWARE_QUERY",
     "GENERIC",

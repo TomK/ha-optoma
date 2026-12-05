@@ -6,7 +6,7 @@ import contextlib
 import logging
 
 from .framing import PROMPT, LineSplitter
-from .messages import Notification, Reply, classify, encode
+from .messages import Alert, Notification, Reply, classify, encode
 from .transport import Connector
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ class OptomaClient:
         connector: Connector,
         projector_id: int = 0,
         *,
-        on_notification: Callable[[Notification], None] | None = None,
+        on_notification: Callable[[Notification | Alert], None] | None = None,
         on_connection: Callable[[bool], None] | None = None,
         command_timeout: float = 2.0,
         spacing: float = 0.2,
@@ -189,7 +189,7 @@ class OptomaClient:
     def _dispatch(self, lines: list[str]) -> None:
         for line in lines:
             message = classify(line)
-            if isinstance(message, Notification):
+            if isinstance(message, (Notification, Alert)):
                 if self._on_notification:
                     self._on_notification(message)
             elif isinstance(message, Reply):

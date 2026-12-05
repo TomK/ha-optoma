@@ -36,6 +36,39 @@
       },
       "lamp_hours": {
         "name": "Lamp hours"
+      },
+      "display_mode": {
+        "name": "Display mode"
+      }
+    },
+    "select": {
+      "display_mode": {
+        "name": "Display mode"
+      }
+    },
+    "event": {
+      "alert": {
+        "name": "Alert",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "out_of_range": "Signal out of range",
+              "light_source_failure": "Lamp or light source failure",
+              "thermal_switch_error": "Thermal switch error",
+              "fan_lock": "Fan stopped",
+              "over_temperature": "Over temperature",
+              "light_source_hours_running_out": "Lamp hours running out",
+              "cover_open": "Cover open",
+              "lamp_ignite_failure": "Lamp failed to ignite",
+              "format_board_failure": "Format board failed to power on",
+              "color_wheel_stopped": "Colour wheel stopped",
+              "network_restart": "Network failed and restarted",
+              "light_source_degraded": "Light source below 60%",
+              "high_ambient_temperature": "High ambient temperature",
+              "other": "Other alert"
+            }
+          }
+        }
       }
     }
   }

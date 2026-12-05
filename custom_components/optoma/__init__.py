@@ -7,7 +7,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .coordinator import OptomaConfigEntry, OptomaCoordinator, async_identify
 from .protocol import OptomaError
 
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.SENSOR]
+PLATFORMS = [Platform.EVENT, Platform.MEDIA_PLAYER, Platform.SELECT, Platform.SENSOR]
 
 # Seconds to wait for the projector's prompt at setup before retrying later.
 CONNECT_TIMEOUT = 10.0

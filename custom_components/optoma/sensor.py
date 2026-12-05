@@ -23,7 +23,11 @@ async def async_setup_entry(
 ) -> None:
     """Add the projector's sensors."""
     coordinator = entry.runtime_data
-    async_add_entities([PowerStatusSensor(coordinator), LampHoursSensor(coordinator)])
+    entities: list[SensorEntity] = [PowerStatusSensor(coordinator), LampHoursSensor(coordinator)]
+    if not coordinator.identity.profile.selectable_display_modes:
+        # Models whose display modes can be set get a select instead.
+        entities.append(DisplayModeSensor(coordinator))
+    async_add_entities(entities)
 
 
 class PowerStatusSensor(OptomaEntity, SensorEntity):
@@ -58,3 +62,18 @@ class LampHoursSensor(OptomaEntity, SensorEntity):
     def native_value(self) -> int | None:
         """Lamp hours."""
         return self.coordinator.data.lamp_hours
+
+
+class DisplayModeSensor(OptomaEntity, SensorEntity):
+    """Current picture preset."""
+
+    _attr_translation_key = "display_mode"
+
+    def __init__(self, coordinator: OptomaCoordinator) -> None:
+        super().__init__(coordinator, "display_mode")
+
+    @property
+    def native_value(self) -> str | None:
+        """Display mode label, or None in standby."""
+        code = self.coordinator.data.display_mode
+        return None if code is None else self.coordinator.identity.profile.display_mode_label(code)

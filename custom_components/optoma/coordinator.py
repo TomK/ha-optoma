@@ -1,5 +1,6 @@
 """Coordinator combining projector notifications with a slow poll."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 import logging
 import time
@@ -25,6 +26,7 @@ from .protocol import (
     MODEL_QUERY,
     POWER_QUERY,
     SERIAL_QUERY,
+    Alert,
     ModelProfile,
     Notification,
     OptomaClient,
@@ -66,6 +68,7 @@ class OptomaState:
     power: PowerState | None
     source: int | None
     lamp_hours: int | None
+    display_mode: int | None = None
 
 
 async def _optional_query(client: OptomaClient, code: str) -> str | None:
@@ -110,14 +113,16 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
         )
         self._notified: tuple[PowerState, float] | None = None
         self._last_success = 0.0
+        self._alert_listeners: list[Callable[[Alert], None]] = []
 
     async def _async_update_data(self) -> OptomaState:
         try:
             power_bit = (await self.client.query(POWER_QUERY)).strip()
             if power_bit not in ("0", "1"):
                 return self._missed_poll(f"unexpected power reply {power_bit!r}")
+            display_mode = None
             if power_bit == "1":
-                source, lamp_hours = await self._source_and_lamp()
+                source, lamp_hours, display_mode = await self._picture_info()
             else:
                 # In standby the projector reports no input and a garbled or zero lamp count.
                 source = None
@@ -127,7 +132,12 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
         except OptomaCommandFailed as err:
             raise UpdateFailed(f"Projector rejected the power query: {err}") from err
         self._last_success = time.monotonic()
-        return OptomaState(power=self._merge_power(power_bit), source=source, lamp_hours=lamp_hours)
+        return OptomaState(
+            power=self._merge_power(power_bit),
+            source=source,
+            lamp_hours=lamp_hours,
+            display_mode=display_mode,
+        )
 
     def _missed_poll(self, reason: str) -> OptomaState:
         """Keep the last state through a brief hiccup; fail once it's stale or the link is down."""
@@ -137,8 +147,8 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
             return self.data
         raise UpdateFailed(reason)
 
-    async def _source_and_lamp(self) -> tuple[int | None, int | None]:
-        """Read source and lamp hours, from the combined query when the model has it."""
+    async def _picture_info(self) -> tuple[int | None, int | None, int | None]:
+        """Read source, lamp hours and display mode, from the combined query when the model has it."""
         info = await _optional_query(self.client, INFO_QUERY)
         if info is not None:
             try:
@@ -146,12 +156,13 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
             except ValueError:
                 _LOGGER.debug("Unexpected information reply %r", info)
             else:
-                return record.source, record.lamp_hours
+                return record.source, record.lamp_hours, record.display_mode
         source = await _optional_query(self.client, INPUT_QUERY)
         lamp = await _optional_query(self.client, LAMP_QUERY)
         return (
             int(source) if source and source.isdigit() else None,
             int(lamp) if lamp and lamp.isdigit() else None,
+            None,
         )
 
     def _merge_power(self, power_bit: str) -> PowerState:
@@ -165,7 +176,17 @@ class OptomaCoordinator(DataUpdateCoordinator[OptomaState]):
         return polled
 
     @callback
-    def _handle_notification(self, notification: Notification) -> None:
+    def async_add_alert_listener(self, listener: Callable[[Alert], None]) -> Callable[[], None]:
+        """Call `listener` for every alert the projector announces; returns an unsubscribe."""
+        self._alert_listeners.append(listener)
+        return lambda: self._alert_listeners.remove(listener)
+
+    @callback
+    def _handle_notification(self, notification: Notification | Alert) -> None:
+        if isinstance(notification, Alert):
+            for listener in list(self._alert_listeners):
+                listener(notification)
+            return
         self._notified = (notification.power, time.monotonic())
         if self.data is not None:
             self.async_set_updated_data(replace(self.data, power=notification.power))

@@ -12,9 +12,11 @@ UHD550X_REPLIES = {
     "150": "OK10480508C00803",
     "151": "OK6",
     "353": "OKQ78V7120B01",
-    "00": "OK",
-    "02": "OK",
-    "12": "OK",
+    # Set commands answer P (pass), per Optoma's protocol lists.
+    "00": "P",
+    "02": "P",
+    "12": "P",
+    "20": "P",
 }
 
 

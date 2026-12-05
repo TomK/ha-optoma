@@ -7,6 +7,7 @@ from enum import StrEnum
 POWER_SET = "00"
 AV_MUTE_SET = "02"
 INPUT_SET = "12"
+DISPLAY_MODE_SET = "20"
 
 # Queries take the value "1".
 LAMP_QUERY = "108"
@@ -46,6 +47,13 @@ class Notification:
 
 
 @dataclass(frozen=True)
+class Alert:
+    """A fault or warning the projector announced unprompted (`INFOn`, n >= 3)."""
+
+    code: int
+
+
+@dataclass(frozen=True)
 class InfoRecord:
     """Decoded reply to the combined information query."""
 
@@ -62,6 +70,38 @@ _NOTIFICATIONS = {
     "INFO2": PowerState.COOLING,
 }
 
+# Alert codes from Optoma's protocol lists. 3, 6 and 7 mean the same on every model; 4 and 8
+# name the light source (lamp, LED or laser) for the model.
+_ALERT_TYPES = {
+    3: "out_of_range",
+    4: "light_source_failure",
+    5: "thermal_switch_error",
+    6: "fan_lock",
+    7: "over_temperature",
+    8: "light_source_hours_running_out",
+    9: "cover_open",
+    10: "lamp_ignite_failure",
+    11: "format_board_failure",
+    12: "color_wheel_stopped",
+    13: "over_temperature",
+    14: "fan_lock",
+    15: "fan_lock",
+    16: "fan_lock",
+    17: "fan_lock",
+    18: "fan_lock",
+    19: "network_restart",
+    20: "light_source_degraded",
+    21: "over_temperature",
+    22: "over_temperature",
+    23: "high_ambient_temperature",
+    26: "fan_lock",
+    27: "fan_lock",
+}
+ALERT_TYPES = sorted({*_ALERT_TYPES.values(), "other"})
+
+# INFO24 ("system ready") reports nothing wrong.
+_NOT_ALERTS = {24}
+
 # Field widths of the information reply: power, lamp hours, source, firmware, display mode.
 _INFO_LENGTH = 1 + 5 + 2 + 4 + 2
 
@@ -76,7 +116,7 @@ def encode(projector_id: int, code: str, value: str) -> bytes:
     return command
 
 
-def classify(line: str) -> Reply | Notification | None:
+def classify(line: str) -> Reply | Notification | Alert | None:
     """Decode one line from the projector; None for lines that carry nothing usable."""
     if line[:2].upper() == "OK":
         return Reply(True, line[2:])
@@ -86,7 +126,15 @@ def classify(line: str) -> Reply | Notification | None:
         return Reply(False, "")
     if line in _NOTIFICATIONS:
         return Notification(_NOTIFICATIONS[line])
+    if line.startswith("INFO") and line[4:].isdigit():
+        code = int(line[4:])
+        return None if code in _NOT_ALERTS else Alert(code)
     return None
+
+
+def alert_type(code: int) -> str:
+    """Event type for an alert code; `other` for codes not in Optoma's lists."""
+    return _ALERT_TYPES.get(code, "other")
 
 
 def parse_info(data: str) -> InfoRecord:

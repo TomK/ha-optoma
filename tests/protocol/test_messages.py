@@ -3,10 +3,12 @@
 import pytest
 
 from custom_components.optoma.protocol.messages import (
+    Alert,
     InfoRecord,
     Notification,
     PowerState,
     Reply,
+    alert_type,
     classify,
     encode,
     parse_info,
@@ -55,8 +57,8 @@ def test_classify_cooling():
     assert classify("INFO2") == Notification(PowerState.COOLING)
 
 
-def test_classify_other_info_ignored():
-    assert classify("INFO3") is None
+def test_classify_out_of_range_alert():
+    assert classify("INFO3") == Alert(3)
 
 
 def test_classify_noise():
@@ -82,3 +84,26 @@ def test_parse_info_bad_length():
 
 def test_classify_pass():
     assert classify("P") == Reply(True, "")
+
+
+def test_classify_alert():
+    assert classify("INFO7") == Alert(7)
+
+
+def test_classify_unknown_alert_kept():
+    assert classify("INFO42") == Alert(42)
+
+
+def test_classify_system_ready_ignored():
+    assert classify("INFO24") is None
+
+
+def test_alert_type_names():
+    assert alert_type(3) == "out_of_range"
+    assert alert_type(4) == "light_source_failure"
+    assert alert_type(6) == "fan_lock"
+    assert alert_type(15) == "fan_lock"
+    assert alert_type(7) == "over_temperature"
+    assert alert_type(22) == "over_temperature"
+    assert alert_type(8) == "light_source_hours_running_out"
+    assert alert_type(42) == "other"

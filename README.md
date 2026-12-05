@@ -12,6 +12,10 @@ command set) over the projector's Telnet port. Local only, no cloud.
   the projector's own announcements, so they show the moment they happen.
 - **Lamp hours** sensor (diagnostic). The value is read while the projector is on and kept in
   standby, where projectors report it unreliably.
+- **Alert** event: fires when the projector reports a fault or warning, such as over temperature,
+  a stopped fan, lamp failure or lamp hours running out. Use it as an automation trigger.
+- **Display mode**: a select for models whose display mode codes have been verified, otherwise a
+  sensor showing the current mode.
 
 ## Projector setup
 
