@@ -30,9 +30,8 @@ Add this repository to HACS as a custom repository (category: Integration), inst
 
 Optoma projectors serve a single Telnet session. The integration keeps that session open, so
 while it runs nothing else (a manual telnet, another Home Assistant instance) can use the
-projector's Telnet port. Some projectors reset the session every few minutes; the integration
-reconnects at once and only marks the projector unavailable if it can't reconnect within 30
-seconds.
+projector's Telnet port. If the session drops, the integration reconnects at once and only
+marks the projector unavailable if it can't reconnect within 30 seconds.
 
 ## Supported models
 
