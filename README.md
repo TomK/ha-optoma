@@ -8,8 +8,8 @@ command set) over the projector's Telnet port. Local only, no cloud.
 - **Media player** (device class projector): on/off and the current input. Warming up shows as
   on, cooling down as off. Input selection appears only for models whose input codes have been
   verified (see below).
-- **Power status** sensor: standby, warming, on, cooling. Over Telnet most projectors only report
-  standby or on; warming and cooling appear when the projector announces them.
+- **Power status** sensor: standby, warming, on, cooling. Warming, cooling and standby come from
+  the projector's own announcements, so they show the moment they happen.
 - **Lamp hours** sensor (diagnostic). The value is read while the projector is on and kept in
   standby, where projectors report it unreliably.
 
@@ -41,7 +41,7 @@ each model needs its own table.
 
 | Model | Power | Current input | Lamp hours | Input selection |
 |---|---|---|---|---|
-| UHD550X | verified | HDMI 2/MHL verified | verified | not yet |
+| UHD550X | on/off and warming/cooling/standby announcements verified | HDMI 2/MHL verified | verified | not yet |
 | others | expected to work | shown as "Input n" | expected to work | not yet |
 
 To add a model, open an issue with the model name, the reply to `~00151 1` and, for each input
